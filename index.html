@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Skin Analyzer - Simulasi Diagnostik Jerawat</title>
+    
+    <style>
+        /* --- 1. Variabel Warna Baru (Pink Rose & Biru Lembut) --- */
+        :root {
+            --color-primary: #ff69b4; /* Pink (Hot Pink / Rose) */
+            --color-secondary: #87ceeb; /* Biru Lembut (Sky Blue) */
+            --color-dark: #3a3a5e; /* Ungu Gelap / Dark Navy */
+            --color-light: #fff0f5; /* Background sangat pucat (Lavender Blush) */
+            --color-warning: #ff4500; /* Merah Oranye (Tetap untuk Warning/Acne) */
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: var(--color-light); /* Background Light Pink */
+            color: var(--color-dark);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        header {
+            background-color: var(--color-dark);
+            color: white;
+            padding: 15px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        main {
+            padding: 20px;
+            width: 90%;
+            max-width: 650px;
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+            margin: 20px auto;
+        }
+
+        h2 {
+            color: var(--color-primary); /* Judul Berwarna Pink */
+            border-bottom: 2px solid var(--color-primary);
+            padding-bottom: 5px;
+            margin-top: 20px;
+        }
+
+        /* --- Kamera dan Overlay --- */
+        #video-container {
+            position: relative;
+            width: 100%;
+            height: 400px; 
+            margin: 0 auto 20px;
+            border: 3px solid var(--color-secondary); /* Border Biru Lembut */
+            border-radius: 8px;
+            overflow: hidden;
+            background-color: #000;
+        }
+
+        #webcam-feed {
+            width: 100%;
+            height: 100%;
+            object-fit: cover; 
+            transform: scaleX(-1); /* Membalik video horizontal agar terlihat seperti cermin */
+        }
+
+        .camera-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            background-color: rgba(0, 0, 0, 0.6);
+            padding: 10px 20px;
+            border-radius: 5px;
+            z-index: 5;
+            text-align: center;
+        }
+
+        /* Overlay Simulasi Scan */
+        #scan-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0; 
+            transition: opacity 0.5s ease;
+            background-blend-mode: multiply;
+            z-index: 10;
+        }
+
+        /* Gaya Overlay Berdasarkan Level Jerawat (Simulasi Deteksi) */
+        /* Level 1-3: Ringan */
+        .acne-level-1, .acne-level-2, .acne-level-3 {
+            opacity: 0.3;
+            background-color: rgba(255, 165, 0, 0.4); /* Oranye muda */
+            background-image: radial-gradient(rgba(255, 100, 0, 0.1) 10%, transparent 12%); 
+            background-size: 25px 25px;
+        }
+        /* Level 4-7: Sedang */
+        .acne-level-4, .acne-level-5, .acne-level-6, .acne-level-7 {
+            opacity: 0.5;
+            background-color: rgba(255, 69, 0, 0.6); /* Merah oranye */
+            background-image: radial-gradient(rgba(255, 0, 0, 0.2) 15%, transparent 18%),
+                              radial-gradient(rgba(255, 100, 0, 0.1) 25%, transparent 28%); 
+            background-size: 30px 30px;
+        }
+        /* Level 8-10: Parah */
+        .acne-level-8, .acne-level-9, .acne-level-10 {
+            opacity: 0.7;
+            background-color: rgba(220, 20, 60, 0.8); /* Merah gelap */
+            background-image: radial-gradient(rgba(178, 34, 34, 0.3) 20%, transparent 25%),
+                              radial-gradient(rgba(255, 50, 50, 0.2) 35%, transparent 40%); 
+            background-size: 35px 35px;
+        }
+
+        /* --- CSS Acne Mapping (Visualisasi Lokasi Jerawat) --- */
+        .acne-tzone-highlight {
+            /* Radial gradient di bagian atas (dahi) dan tengah bawah (dagu/hidung) */
+            background: radial-gradient(circle at 50% 15%, rgba(255, 69, 0, 0.5) 0%, transparent 40%), 
+                        radial-gradient(circle at 50% 55%, rgba(255, 69, 0, 0.3) 0%, transparent 40%),
+                        radial-gradient(circle at 50% 85%, rgba(255, 69, 0, 0.4) 0%, transparent 40%);
+            opacity: 0.8 !important; 
+            background-size: 100% 100%;
+            background-blend-mode: multiply; 
+        }
+
+        .acne-jawline-highlight {
+            /* Radial gradient di sudut kiri bawah dan kanan bawah (garis rahang) */
+            background: radial-gradient(circle at 10% 80%, rgba(255, 100, 0, 0.5) 0%, transparent 45%),
+                        radial-gradient(circle at 90% 80%, rgba(255, 100, 0, 0.5) 0%, transparent 45%);
+            opacity: 0.8 !important; 
+            background-size: 100% 100%;
+            background-blend-mode: multiply;
+        }
+
+        .acne-cheeks-highlight {
+            /* Radial gradient di area pipi kiri dan kanan */
+            background: radial-gradient(circle at 25% 45%, rgba(255, 120, 0, 0.4) 0%, transparent 50%),
+                        radial-gradient(circle at 75% 45%, rgba(255, 120, 0, 0.4) 0%, transparent 50%);
+            opacity: 0.8 !important; 
+            background-size: 100% 100%;
+            background-blend-mode: multiply;
+        }
+        
+        /* Tambahkan aturan untuk memastikan highlight spesifik tidak menghilangkan pola bintik jika level acne tinggi */
+        .acne-level-8.acne-tzone-highlight, 
+        .acne-level-9.acne-tzone-highlight, 
+        .acne-level-10.acne-tzone-highlight,
+        .acne-level-8.acne-jawline-highlight, 
+        .acne-level-9.acne-jawline-highlight, 
+        .acne-level-10.acne-jawline-highlight,
+        .acne-level-8.acne-cheeks-highlight, 
+        .acne-level-9.acne-cheeks-highlight, 
+        .acne-level-10.acne-cheeks-highlight {
+            background-color: rgba(220, 20, 60, 0.8) !important;
+        }
+
+
+        /* --- Tombol dan Formulir --- */
+        button {
+            background-color: var(--color-primary); /* Tombol Pink */
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background-color: #e55a9b; /* Pink sedikit lebih gelap saat hover */
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .form-group.checkbox-group label {
+             font-weight: normal;
+             display: inline-block;
+             margin-right: 15px;
+        }
+        
+        .form-group.checkbox-group {
+             border: 1px dashed var(--color-secondary);
+             padding: 10px;
+             border-radius: 5px;
+        }
+
+        input[type="range"], select {
+            width: 100%;
+            padding: 10px 0;
+        }
+
+        #acne-value {
+            display: block;
+            font-weight: bold;
+            color: var(--color-warning);
+            margin-top: 5px;
+        }
+
+        /* --- Hasil dan Rekomendasi --- */
+        .result-box {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .recommendation {
+            border: 3px solid var(--color-secondary); /* Border Biru Lembut */
+            background-color: #f0f8ff; /* Background Biru Sangat Pucat */
+        }
+        
+        .recommendation h3 {
+             color: var(--color-dark);
+             border-bottom: 1px solid var(--color-secondary);
+             padding-bottom: 5px;
+        }
+
+        .product-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: var(--color-primary); /* Judul Produk Pink */
+            margin: 5px 0 10px 0;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>AI Skin Analyzer 💖💙</h1>
+        <p>Simulasi Deteksi Masalah Jerawat dan Rekomendasi Holistik</p>
+    </header>
+
+    <main>
+        
+        <h2>📷 Webcam Scan Area</h2>
+        
+        <div id="video-container">
+            <video id="webcam-feed" autoplay playsinline></video>
+            <div id="scan-overlay"></div>
+            <div class="camera-message" id="message-text">Tekan 'Start Scan' untuk mengaktifkan kamera.</div>
+        </div>
+
+        <button id="start-scan-button">Start Scan</button>
+
+        <hr>
+
+        <h2>📝 Input Data Kulit (Simulasi Hasil Deteksi)</h2>
+        <form id="skin-data-form">
+            
+            <div class="form-group">
+                <label>Hasil Otomatis AI (Level Jerawat):</label>
+                <span id="acne-value">
+                    <span id="auto-acne-level">N/A</span>
+                </span>
+            </div>
+
+            <div class="form-group">
+                <label for="skin-type">Tipe Kulit:</label>
+                <select id="skin-type" required>
+                    <option value="oily">Berminyak (Oily)</option>
+                    <option value="dry">Kering (Dry)</option>
+                    <option value="combination">Kombinasi (Combination)</option>
+                    <option value="normal">Normal</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="sensitivity">Tingkat Sensitivitas:</label>
+                <select id="sensitivity" required>
+                    <option value="low">Rendah</option>
+                    <option value="medium">Sedang</option>
+                    <option value="high">Tinggi</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="redness">Tingkat Kemerahan & Inflamasi:</label>
+                <select id="redness" required>
+                    <option value="none">Tidak Ada</option>
+                    <option value="low">Ringan (Mild)</option>
+                    <option value="medium">Sedang (Moderate)</option>
+                    <option value="high">Tinggi (Severe)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="pore-size">Ukuran Pori-pori:</label>
+                <select id="pore-size" required>
+                    <option value="small">Kecil</option>
+                    <option value="medium">Sedang</option>
+                    <option value="large">Besar/Terlihat Jelas</option>
+                </select>
+            </div>
+            
+            <div class="form-group checkbox-group" id="acne-pattern-group">
+                <label>Pola Lokasi Jerawat (Pilih satu atau lebih):</label><br>
+                <label><input type="checkbox" name="acne_pattern" value="none" checked> Tidak Ada Jerawat Aktif</label>
+                <label><input type="checkbox" name="acne_pattern" value="tzone"> T-Zone (Dahi, Hidung, Dagu)</label>
+                <label><input type="checkbox" name="acne_pattern" value="jawline"> Garis Rahang & Dagu</label>
+                <label><input type="checkbox" name="acne_pattern" value="cheeks"> Pipi</label>
+                <label><input type="checkbox" name="acne_pattern" value="all"> Menyebar ke Seluruh Wajah</label>
+            </div>
+
+            <div class="form-group checkbox-group" id="lifestyle-group">
+                <label>Faktor Gaya Hidup/Internal (Pilih satu atau lebih):</label><br>
+                <label><input type="checkbox" name="lifestyle" value="good" checked> Gaya Hidup Sehat (Good)</label>
+                <label><input type="checkbox" name="lifestyle" value="oily_diet"> Sering Konsumsi Diet Tinggi Minyak/Gula</label>
+                <label><input type="checkbox" name="lifestyle" value="stress_hormonal"> Stres Tinggi / Fluktuasi Hormon</label>
+                <label><input type="checkbox" name="lifestyle" value="dirty_env"> Lingkungan Kotor / Kebersihan Kurang</label>
+            </div>
+
+            <button type="submit" id="analyze-button">Analisis & Dapatkan Produk</button>
+        </form>
+
+        <hr>
+        
+        <h2 id="result-title" class="hidden">🔬 Hasil Analisis & Rekomendasi Personal</h2>
+        <div id="result-section" class="hidden">
+
+            <div class="result-box">
+                <h3>Deteksi Masalah Utama</h3>
+                <p id="detailed-problem"></p>
+                <p id="likely-cause"></p>
+            </div>
+
+            <div class="result-box recommendation">
+                <h3>🧴 Rekomendasi Produk Skincare Aktif</h3>
+                <p class="product-title" id="product-name"></p>
+                <p id="product-reasoning"></p>
+                <p id="key-ingredients"></p>
+            </div>
+            
+            <div class="result-box recommendation" id="lifestyle-recommendation-box">
+                <h3>✨ Solusi Pola Hidup & Perawatan Harian</h3>
+                <p id="lifestyle-solution"></p>
+                <p id="treatment-steps"></p>
+            </div>
+            
+            <div class="result-box recommendation" id="internal-recommendation-box">
+                <h3>💊 Rekomendasi Perawatan dari Dalam</h3>
+                <p id="internal-treatment"></p>
+            </div>
+            
+            <button id="reset-button">Reset & Mulai Analisis Baru</button>
+
+        </div>
+
+    </main>
+
+    <script>
+        // --- Elemen DOM ---
+        const webcamFeed = document.getElementById('webcam-feed');
+        const startScanButton = document.getElementById('start-scan-button');
+        const messageText = document.getElementById('message-text');
+        const scanOverlay = document.getElementById('scan-overlay');
+        const form = document.getElementById('skin-data-form');
+        const resultSection = document.getElementById('result-section');
+        const analyzeButton = document.getElementById('analyze-button'); // Tambahkan tombol analisis
+
+        // Elemen Output 
+        const detailedProblemP = document.getElementById('detailed-problem'); 
+        const likelyCauseP = document.getElementById('likely-cause');
+        const keyIngredientsP = document.getElementById('key-ingredients');
+        const productNameP = document.getElementById('product-name');
+        const productReasoningP = document.getElementById('product-reasoning');
+        const resetButton = document.getElementById('reset-button');
+        const lifestyleSolutionP = document.getElementById('lifestyle-solution'); // BARU
+        const treatmentStepsP = document.getElementById('treatment-steps'); // BARU
+        const internalTreatmentP = document.getElementById('internal-treatment'); // BARU
+        const resultTitle = document.getElementById('result-title');
+
+        // Elemen Input 
+        const rednessSelect = document.getElementById('redness');
+        const poreSizeSelect = document.getElementById('pore-size');
+        const skinTypeSelect = document.getElementById('skin-type');
+        const sensitivitySelect = document.getElementById('sensitivity');
+        // Elemen Tampilan Hasil Otomatis
+        const autoAcneLevelSpan = document.getElementById('auto-acne-level');
+
+
+        let stream = null; // Variabel untuk menyimpan stream kamera
+
+        // --- FUNGSI BARU: Mengambil semua nilai checkbox yang dicentang ---
+        function getCheckedValues(name) {
+            const checkboxes = document.querySelectorAll(`input[name="${name}"]:checked`);
+            return Array.from(checkboxes).map(cb => cb.value);
+        }
+
+        // --- FUNGSI BARU: Kontrol Checkbox Eksklusif (Tidak Ada vs Pola) ---
+        function setupAcnePatternControl(groupName) {
+            const patternCheckboxes = document.querySelectorAll(`input[name="${groupName}"]`);
+            const noneCheckbox = document.querySelector(`input[name="${groupName}"][value="none"]`) || 
+                                 document.querySelector(`input[name="${groupName}"][value="good"]`);
+
+            if (!noneCheckbox) return;
+
+            patternCheckboxes.forEach(checkbox => {
+                checkbox.addEventListener('change', function() {
+                    if (this.value === 'none' || this.value === 'good') {
+                        if (this.checked) {
+                            patternCheckboxes.forEach(cb => {
+                                if (cb !== this) {
+                                    cb.checked = false; // Hapus centang dari semua pola/faktor lain
+                                }
+                            });
+                        }
+                    } else if (this.checked) {
+                        if (noneCheckbox.checked) {
+                            noneCheckbox.checked = false; // Hapus centang dari 'Tidak Ada'/'Sehat'
+                        }
+                    }
+                });
+            });
+        }
+
+        // --- 1. Fungsi Akses Kamera ---
+        async function startWebcam() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+                webcamFeed.srcObject = null;
+                messageText.textContent = "Scan Dihentikan. Tekan 'Start Scan' untuk mulai lagi.";
+                startScanButton.textContent = "Start Scan";
+                scanOverlay.style.opacity = '0';
+                return;
+            }
+
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                webcamFeed.srcObject = stream;
+                messageText.textContent = "Kamera Aktif. Tekan 'Analisis & Dapatkan Produk'.";
+                startScanButton.textContent = "Stop Scan";
+            } catch (error) {
+                console.error("Gagal mengakses kamera:", error);
+                messageText.textContent = "ERROR: Gagal mengakses kamera. Pastikan izin diberikan.";
+                startScanButton.textContent = "Coba Lagi";
+            }
+        }
+
+        // --- 2. FUNGSI KLASIFIKASI AI: MENGHITUNG LEVEL JERAWAT SECARA OTOMATIS ---
+        function calculateAcneLevel(data) {
+            const { skinType, redness, poreSize } = data;
+            let baseScore = 0; // Skor dasar 0-10
+
+            // 1. Kontribusi Kemerahan (Faktor Utama Inflamasi)
+            if (redness === 'low') baseScore += 2;
+            if (redness === 'medium') baseScore += 5;
+            if (redness === 'high') baseScore += 8;
+
+            // 2. Kontribusi Ukuran Pori (Faktor Utama Komedo & Penyumbatan)
+            if (skinType === 'oily' || skinType === 'combination') {
+                if (poreSize === 'large') baseScore += 2; // Pori besar meningkatkan risiko jerawat
+                else if (poreSize === 'medium') baseScore += 1;
+            } else if (skinType === 'dry' && redness !== 'none') {
+                // Pada kulit kering, jerawat biasanya bukan karena pori tapi karena inflamasi
+                if (poreSize === 'large') baseScore -= 1; // Kurangi sedikit risiko
+            }
+
+            // 3. Batasi Skor Akhir
+            let finalScore = Math.min(10, Math.round(baseScore));
+            return finalScore;
+        }
+
+        // --- 3. Fungsi Kontrol Overlay dan Label Kualitatif ---
+        function getAcneLabel(level) {
+            if (level == 0) return "0 (Bersih)";
+            if (level <= 3) return `${level} (Ringan)`;
+            if (level <= 7) return `${level} (Sedang)`;
+            return `${level} (Parah)`;
+        }
+
+        function updateAcneOverlay(acneLevel, acnePatterns) { // **TAMBAH PARAMETER acnePatterns (Array)**
+            // Hapus kelas lama
+            scanOverlay.className = ''; 
+
+            // Terapkan overlay level jerawat
+            if (stream && acneLevel > 0) {
+                scanOverlay.classList.add(`acne-level-${acneLevel}`);
+
+                // *** LOGIKA: Terapkan highlight lokasi spesifik ***
+                if (acnePatterns.includes('tzone')) {
+                    scanOverlay.classList.add('acne-tzone-highlight');
+                }
+                if (acnePatterns.includes('jawline')) {
+                    scanOverlay.classList.add('acne-jawline-highlight');
+                }
+                if (acnePatterns.includes('cheeks')) {
+                    scanOverlay.classList.add('acne-cheeks-highlight');
+                }
+
+                scanOverlay.style.opacity = '1'; 
+            } else {
+                scanOverlay.style.opacity = '0'; // Sembunyikan jika 0 atau kamera mati
+            }
+        }
+
+
+        // --- 4. Database Produk & Logika Klasifikasi (Inti Rekomendasi) ---
+        const productDatabase = {
+            oily_severe: {
+                type: "Medis Aktif Kuat",
+                name: "Acne Clear Max Serum (Retinol-A)",
+                ingredients: ["Retinoid (Adapalene/Tretinoin)", "Benzoyl Peroxide", "Niacinamide"],
+                reason: "Jerawat parah (8-10) membutuhkan penanganan kuat. Kombinasi Retinoid untuk regenerasi sel dan Benzoyl Peroxide untuk membunuh bakteri P. acnes.",
+                lifestyle: "Jaga kebersihan sarung bantal (ganti 2 hari sekali), hindari makanan indeks glikemik tinggi, dan kelola stres dengan yoga/meditasi.",
+                steps: "Double cleansing (oil/micellar + foam), Lanjutkan dengan produk Retinoid 2-3x seminggu, gunakan Benzoyl Peroxide sebagai spot treatment.",
+                internal: "Konsultasi dokter kulit untuk **Antibiotik Oral (Doxycycline)** dan/atau **Isotretinoin** (dengan pengawasan ketat)."
+            },
+            oily_mild: {
+                type: "Skincare Aktif",
+                name: "Salicylic Acid Gentle Toner + Sulfur Spot Treatment",
+                ingredients: ["BHA (Salicylic Acid)", "Sulfur", "Green Tea Extract"],
+                reason: "Fokus pada eksfoliasi lembut dan kontrol minyak. BHA membersihkan pori, Sulfur membantu mengeringkan jerawat aktif.",
+                lifestyle: "Batasi konsumsi susu dan produk olahannya. Pastikan hidrasi cukup. Bersihkan wajah segera setelah berkeringat/olahraga.",
+                steps: "Gunakan BHA Toner (2-3x seminggu) setelah cleansing. Wajib gunakan moisturizer ringan non-comedogenic dan sunscreen SPF 30+ di siang hari.",
+                internal: "Suplemen **Zinc** (untuk anti-inflamasi) atau **Teh Hijau (Green Tea Extract)**."
+            },
+            dry_sensitive: {
+                type: "Barrier Repair & Soothing",
+                name: "Intense Hydrating Barrier Cream",
+                ingredients: ["Ceramide", "Hyaluronic Acid (HA)", "Oat Extract", "Glycerin"],
+                reason: "Kering dan sensitif tinggi. Fokus HARUS pada perbaikan barrier dan hidrasi non-iritasi. Hindari semua eksfolian keras.",
+                lifestyle: "Gunakan pelembap segera setelah mandi/cuci muka (keadaan kulit masih lembap). Hindari mandi air panas terlalu lama.",
+                steps: "Minimalisir rutinitas: Cleanser, Hydrating Toner, Barrier Cream. JANGAN gunakan eksfolian atau vitamin C yang keras selama 1 bulan.",
+                internal: "Suplemen **Omega-3 (Minyak Ikan)** untuk membantu mengurangi peradangan sistemik dan mendukung barrier kulit."
+            },
+            dry_normal: {
+                type: "Intense Hydration",
+                name: "Rich Emollient Moisturizer",
+                ingredients: ["Shea Butter", "Petroleum Jelly (Vaseline)", "Squalane"],
+                reason: "Kering kronis tanpa sensitivitas. Diperlukan pelembap yang kaya dan emolien berat untuk menahan kelembaban.",
+                lifestyle: "Pertahankan rutinitas yang seimbang. Jaga kualitas tidur (7-9 jam/malam) untuk regenerasi sel yang optimal.",
+                steps: "Fokus pada hidrasi dan oklusi (mengunci kelembaban). Gunakan pelembap tebal saat malam.",
+                internal: "Suplemen **Vitamin E** dan **Kolagen** untuk elastisitas dan maintenance."
+            },
+            normal_low: {
+                type: "Maintenance & Brightening",
+                name: "Daily Brightening Vitamin C Gel",
+                ingredients: ["Vitamin C (Ascorbic Acid)", "Ferulic Acid", "Centella Asiatica (Cica)"],
+                reason: "Sehat. Maintenance fokus pada anti-oksidan (Vit C) untuk mencegah penuaan dan Cica untuk menenangkan.",
+                lifestyle: "Pertahankan rutinitas yang seimbang. Jaga kualitas tidur (7-9 jam/malam) untuk regenerasi sel yang optimal.",
+                steps: "Aplikasikan Vitamin C setiap pagi (diikuti sunscreen). Fokus pada pencegahan kerusakan kulit dan anti-aging ringan.",
+                internal: "Suplemen **Vitamin C** (anti-oksidan) dan **Kolagen** untuk elastisitas dan maintenance."
+            },
+            combination_high: {
+                type: "Soothing & Balance",
+                name: "Soothing Centella Calming Serum",
+                ingredients: ["Centella Asiatica (Cica)", "Galactomyces", "Allantoin"],
+                reason: "Kombinasi/sensitif tinggi. Serum Centella Asiatica menenangkan area sensitif dan memberikan hidrasi ringan tanpa memicu minyak berlebih.",
+                lifestyle: "Identifikasi dan hindari pemicu iritasi (misalnya: deterjen, parfum). Ganti produk make-up yang sudah kadaluarsa.",
+                steps: "Gunakan teknik *layering* ringan. Cica serum diaplikasikan ke seluruh wajah. Gunakan Benzoyl Peroxide **hanya** sebagai spot treatment jika ada jerawat besar.",
+                internal: "Suplemen **Probiotik** untuk menyeimbangkan kesehatan usus, yang sering terkait dengan kulit sensitif dan reaktif."
+            },
+            barrier_damage: {
+                type: "Fokus Perbaikan",
+                name: "Skincare Minimalis pH 5.5",
+                ingredients: ["Ceramide", "Panthenol (Vitamin B5)", "Hyaluronic Acid"],
+                reason: "Kerusakan Barrier. Hentikan semua produk aktif. Fokus 100% pada pemulihan kelembaban dan lapisan kulit. Hanya gunakan cleanser, moisturizer, dan sunscreen.",
+                lifestyle: "Hindari paparan sinar matahari langsung sebisa mungkin. Cuci muka maksimal 2 kali sehari dengan air bersuhu normal (tidak panas).",
+                steps: "Hanya gunakan 3 produk (Cleanser, Barrier Cream, Sunscreen). **JANGAN** sentuh, gosok, atau eksfoliasi kulit. Biarkan kulit pulih.",
+                internal: "Suplemen **Evening Primrose Oil (EPO)** untuk kandungan GLA (asam linoleat) yang membantu memperbaiki struktur lipid kulit."
+            }
+        };
+
+        function runClassification(data) {
+            const { skinType, acneLevel, sensitivity, redness, acnePattern, lifestyle } = data;
+             
+            let problem = "";
+            let recommendationKey = "";
+            let cause = "Penyebab yang Paling Mungkin: ";
+             
+            // ** A. LOGIKA UTAMA (PROBLEM & REKOMENDASI) **
+            if (acneLevel >= 8) {
+                problem = "**Acne Vulgaris (Jerawat Parah) & Peradangan Tinggi**";
+                recommendationKey = 'oily_severe';
+            } else if (skinType === 'oily' || skinType === 'combination') {
+                if (acneLevel >= 1) {
+                    problem = "**Komedo & Jerawat Inflamasi Ringan/Sedang**";
+                    recommendationKey = 'oily_mild';
+                } else if (sensitivity === 'high' && redness !== 'none') {
+                    problem = "**Kulit Berminyak, Sensitif, dan Reaktif (Awal Kerusakan Barrier)**";
+                    recommendationKey = 'combination_high';
+                } else {
+                    problem = "**Sebum Berlebih & Pori-pori Tersumbat**";
+                    recommendationKey = 'normal_low';
+                }
+            } else if (skinType === 'dry') {
+                if (sensitivity === 'high' || redness === 'high') {
+                    problem = "**Gangguan Skin Barrier Akut & Kulit Kering**";
+                    recommendationKey = 'dry_sensitive';
+                } else {
+                    problem = "**Kulit Kering Kronis & Kurang Nutrisi**";
+                    recommendationKey = 'dry_normal';
+                }
+            } else if (skinType === 'normal') {
+                problem = (sensitivity === 'high') ? "**Kulit Normal Namun Reaktif**" : "**Kulit Sehat (Maintenance)**";
+                recommendationKey = (sensitivity === 'high') ? 'combination_high' : 'normal_low';
+            }
+             
+            // ** B. LOGIKA PENYEBAB (MEMPERKUAT ANALISIS AI) **
+            
+            // 1. Analisis Kerusakan Barrier
+            if (problem.includes("Barrier") || (sensitivity === 'high' && redness === 'high' && acneLevel < 5)) {
+                cause += "Kerusakan lapisan pelindung kulit (skin barrier) akibat penggunaan produk keras atau over-exfoliation. ";
+                recommendationKey = 'barrier_damage'; // OVERWRITE jika barrier rusak
+            } else {
+                // 2. Analisis Letak Jerawat (Acne Mapping) - Menggunakan .includes() pada Array
+                if (acnePattern.includes('jawline') && acneLevel >= 3) {
+                    cause += "Kemungkinan besar dipicu oleh **Gangguan Hormonal** (contoh: masa menstruasi, PCOS) atau **Stres berat**. ";
+                } 
+                if (acnePattern.includes('tzone') && acneLevel >= 3) {
+                    cause += "Dipicu oleh **Produksi Sebum Berlebih** di area T. ";
+                } 
+                if (acnePattern.includes('cheeks') && acneLevel >= 3) {
+                    cause += "Sangat erat kaitannya dengan **Faktor Lingkungan/Kebiasaan Kotor** (jarang ganti sarung bantal/memegang wajah). ";
+                }
+                if (acnePattern.includes('all')) {
+                    cause += "Pola jerawat menyebar mengindikasikan masalah sistemik. ";
+                }
+                
+                // 3. Analisis Gaya Hidup - Menggunakan .includes() pada Array
+                if (lifestyle.includes('oily_diet')) {
+                    cause += "Dukungan dari data historis menunjukkan **Diet Tinggi Gorengan** memperparah produksi minyak. ";
+                } 
+                if (lifestyle.includes('stress_hormonal')) {
+                    cause += "Terdapat indikasi kuat pemicu utama adalah **Fluktuasi Hormon/Stres**. ";
+                } 
+                if (lifestyle.includes('dirty_env')) {
+                    cause += "Kondisi **Lingkungan/Kebersihan** diindikasikan sebagai pemicu utama inflamasi. ";
+                }
+                
+                if (acnePattern.length === 1 && acnePattern.includes('none') && acneLevel < 1) {
+                    cause += "Wajah terdeteksi relatif bersih dari jerawat aktif. ";
+                }
+
+                if (lifestyle.length === 1 && lifestyle.includes('good')) {
+                    cause += "Faktor gaya hidup dinilai baik, fokus pada maintenance atau pemicu internal ringan. ";
+                }
+            }
+             
+            // ** C. KOREKSI FINAL (SAFETY CHECK)**
+            const finalRecommendation = productDatabase[recommendationKey];
+            if (finalRecommendation && sensitivity === 'high' && (finalRecommendation.name.includes('Retinol') || finalRecommendation.name.includes('Acid')) && recommendationKey !== 'dry_sensitive' && recommendationKey !== 'barrier_damage') {
+                problem += " | **Koreksi AI:** Produk Keras Dihindari karena Sensitivitas!";
+                cause += " Produk rekomendasi awal disesuaikan karena sensitivitas tinggi, beralih ke agen penenang (Soothing Agents). ";
+                return { 
+                    problem: problem, 
+                    cause: cause, 
+                    recommendation: productDatabase['combination_high'] 
+                };
+            }
+             
+            return { problem: problem, cause: cause, recommendation: finalRecommendation };
+        }
+
+
+        // --- 5. Event Listeners ---
+        startScanButton.addEventListener('click', startWebcam);
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+             
+            if (!stream) {
+                alert("Silakan Start Scan (Aktifkan Kamera) terlebih dahulu.");
+                return;
+            }
+
+            // 1. AMBIL INPUT DASAR
+            const inputData = {
+                skinType: skinTypeSelect.value,
+                sensitivity: sensitivitySelect.value,
+                redness: rednessSelect.value,
+                poreSize: poreSizeSelect.value,
+                acnePattern: getCheckedValues('acne_pattern'), 
+                lifestyle: getCheckedValues('lifestyle')
+            };
+            
+            // Validasi: memastikan minimal satu checkbox dipilih di setiap grup
+            if (inputData.acnePattern.length === 0 || inputData.lifestyle.length === 0) {
+                alert("Harap pilih setidaknya satu opsi untuk Pola Jerawat dan Faktor Gaya Hidup.");
+                return;
+            }
+
+            // 2. HITUNG LEVEL JERAWAT SECARA OTOMATIS OLEH AI (OUTPUT VISUAL)
+            const autoAcneLevel = calculateAcneLevel(inputData);
+
+            // 3. PERBARUI OVERLAY DI KAMERA (Visualisasi Hasil AI)
+            updateAcneOverlay(autoAcneLevel, inputData.acnePattern);
+
+            // 4. SIAPKAN DATA AKHIR UNTUK KLASIFIKASI REKOMENDASI
+            const finalData = {
+                skinType: inputData.skinType,
+                acneLevel: autoAcneLevel, 
+                sensitivity: inputData.sensitivity,
+                redness: inputData.redness,
+                poreSize: inputData.poreSize,
+                acnePattern: inputData.acnePattern, 
+                lifestyle: inputData.lifestyle 
+            };
+             
+            // Simulasikan Pemrosesan (Delay)
+            analyzeButton.disabled = true;
+            analyzeButton.textContent = "Menganalisis...";
+            autoAcneLevelSpan.textContent = "Menghitung...";
+            resultTitle.classList.remove('hidden');
+
+            setTimeout(() => {
+                const result = runClassification(finalData);
+                const rec = result.recommendation; // Ambil hasil rekomendasi
+
+                // Tampilkan Hasil Analisis Detail
+                detailedProblemP.innerHTML = `**Masalah Terdeteksi:** ${result.problem}`;
+                likelyCauseP.innerHTML = `**Penyebab Inti:** ${result.cause}`;
+                 
+                // Tampilkan Rekomendasi Produk
+                productNameP.textContent = `[${rec.type}] - ${rec.name}`;
+                productReasoningP.innerHTML = `**Fungsi Produk:** ${rec.reason}`; 
+                keyIngredientsP.innerHTML = `**Key Ingredients:** ${rec.ingredients.join(', ')}.`;
+                 
+                // TAMPILKAN REKOMENDASI TAMBAHAN BARU 
+                lifestyleSolutionP.innerHTML = `**Pola Hidup:** ${rec.lifestyle}`;
+                treatmentStepsP.innerHTML = `**Langkah Perawatan:** ${rec.steps}`;
+                internalTreatmentP.innerHTML = `**Dari Dalam:** ${rec.internal}`;
+
+
+                // Tampilkan Hasil Level Jerawat Otomatis
+                autoAcneLevelSpan.textContent = getAcneLabel(autoAcneLevel);
+
+
+                // Tampilkan hasil
+                resultSection.classList.remove('hidden');
+                analyzeButton.disabled = false;
+                analyzeButton.textContent = "Analisis & Dapatkan Produk"; 
+            }, 1500); // Delay 1.5 detik
+        });
+
+        resetButton.addEventListener('click', () => {
+            // Reset form
+            form.reset();
+             
+            // Reset tampilan
+            resultSection.classList.add('hidden');
+            resultTitle.classList.add('hidden');
+            autoAcneLevelSpan.textContent = 'N/A'; 
+            detailedProblemP.textContent = '';
+            likelyCauseP.textContent = '';
+            productNameP.textContent = '';
+            productReasoningP.textContent = '';
+            keyIngredientsP.textContent = '';
+            lifestyleSolutionP.textContent = ''; 
+            treatmentStepsP.textContent = ''; 
+            internalTreatmentP.textContent = ''; 
+             
+            // Hentikan kamera (jika aktif)
+            if (stream) startWebcam();
+             
+            // Pastikan overlay hilang
+            scanOverlay.style.opacity = '0';
+        });
+
+
+        // Inisialisasi awal (Panggil fungsi kontrol checkbox)
+        document.addEventListener('DOMContentLoaded', () => {
+            setupAcnePatternControl('acne_pattern');
+            setupAcnePatternControl('lifestyle');
+        });
+    </script>
+</body>
+</html>
